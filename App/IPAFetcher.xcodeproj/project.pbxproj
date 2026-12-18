@@ -52,7 +52,6 @@ children = (
 				5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */,
 				1D909E5F60A55BB3967BEBD9 /* Info.plist */,
 );
-path = App;
 sourceTree = "<group>";
 };
 2CA25C9D0BAF5CE999A9B591 /* Products */ = {
@@ -202,7 +201,7 @@ CURRENT_PROJECT_VERSION = 1;
 DEVELOPMENT_ASSET_PATHS = "";
 ENABLE_PREVIEWS = YES;
 GENERATE_INFOPLIST_FILE = NO;
-INFOPLIST_FILE = App/Info.plist;
+INFOPLIST_FILE = Info.plist;
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -230,7 +229,7 @@ CODE_SIGN_STYLE = Automatic;
 CURRENT_PROJECT_VERSION = 1;
 ENABLE_PREVIEWS = YES;
 GENERATE_INFOPLIST_FILE = NO;
-INFOPLIST_FILE = App/Info.plist;
+INFOPLIST_FILE = Info.plist;
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
