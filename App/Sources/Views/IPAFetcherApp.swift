@@ -4,7 +4,12 @@ import SwiftUI
 struct IPAFetcherApp: App {
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            TabView {
+                StoreView()
+                    .tabItem { Label("App Store", systemImage: "arrow.down.app") }
+                DecryptView()
+                    .tabItem { Label("Giải mã", systemImage: "lock.open") }
+            }
         }
     }
 }

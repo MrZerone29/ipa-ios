@@ -4,15 +4,13 @@ import FoundationNetworking
 #endif
 
 /// Client for the private App Store endpoints used by ipatool: URL bag,
-/// authentication, search/lookup, purchase and `volumeStoreDownloadProduct`.
+/// authentication (with redirects and 2FA), iTunes lookup/search, purchase,
+/// `volumeStoreDownloadProduct` and version history.
 ///
-/// Ported from majd/ipatool (MIT). On iOS the login request is the weak point:
-/// Apple's authenticate endpoint expects an SAP-signed body, which no pure
-/// Swift code on iOS can produce. `StoreClient.authenticate` sends the same
-/// plist as ipatool, so it works wherever the server accepts an unsigned
-/// request and fails with a clear message otherwise. Credentials from a
-/// successful login elsewhere (dsid, password token, storefront) can be
-/// supplied instead through `StoreSession`.
+/// Ported from majd/ipatool (MIT). Apple's authenticate endpoint for most
+/// accounts expects an SAP-signed request that pure Swift on iOS cannot
+/// produce, so `authenticate` sends the same request ipatool sends and
+/// reports Apple's answer as a clear error when it is refused.
 public struct StoreClient: Sendable {
     public let session: URLSession
 
@@ -21,14 +19,15 @@ public struct StoreClient: Sendable {
     }
 
     public static func defaultSession() -> URLSession {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpAdditionalHeaders = ["User-Agent": Constants.userAgent]
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = .shared
+        config.httpShouldSetCookies = true
         config.timeoutIntervalForRequest = 60
         return URLSession(configuration: config)
     }
 
     public enum Constants {
-        static let userAgent = "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6"
+        public static let userAgent = "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6"
         static let initDomain = "init.itunes.apple.com"
         static let storeDomain = "buy.itunes.apple.com"
         static let authPath = "/WebObjects/MZFinance.woa/wa/authenticate"
@@ -39,7 +38,7 @@ public struct StoreClient: Sendable {
         /// account's own storefront is known.
         public static let defaultStoreFront = "143441-1,29"
         static let pricingAppStore = "STDQ"
-        static let pricingArcade = "GAME"
+        static let maxLoginRedirects = 5
     }
 
     /// What a successful authentication returns; matches ipatool's `Account`.
@@ -60,17 +59,38 @@ public struct StoreClient: Sendable {
         }
     }
 
+    /// Result of a login attempt.
+    public enum LoginOutcome: Sendable {
+        case signedIn(Session)
+        /// Apple asked for the 6-digit code from a trusted device.
+        case needsTwoFactorAuthentication
+    }
+
     public struct App: Sendable {
         public var id: Int64
         public var bundleID: String
         public var name: String
         public var price: Double
+        public var version: String?
 
-        public init(id: Int64, bundleID: String, name: String, price: Double = 0) {
+        public init(id: Int64, bundleID: String, name: String, price: Double = 0, version: String? = nil) {
             self.id = id
             self.bundleID = bundleID
             self.name = name
             self.price = price
+            self.version = version
+        }
+    }
+
+    /// Version history of an app, newest first.
+    public struct Versions: Sendable {
+        /// External version identifiers, newest first.
+        public var all: [String]
+        public var latest: String
+
+        public init(all: [String], latest: String) {
+            self.all = all
+            self.latest = latest
         }
     }
 
@@ -83,6 +103,15 @@ public struct StoreClient: Sendable {
     public struct Sinf: Sendable {
         public var id: Int64
         public var data: Data
+    }
+
+    // MARK: - GUID
+
+    /// ipatool identifies the device with the machine's MAC address. iOS does
+    /// not expose it, so the caller supplies a stable 12-hex-digit GUID
+    /// (generated once and kept in the Keychain).
+    public static func generateGUID() -> String {
+        (0..<6).map { _ in String(format: "%02X", UInt8.random(in: 0...255)) }.joined()
     }
 
     // MARK: - Plist payloads
@@ -99,58 +128,105 @@ public struct StoreClient: Sendable {
         return dict
     }
 
+    static func failureMessage(_ dict: [String: Any], fallback: String) -> String {
+        let failure = dict["failureType"] as? String ?? ""
+        let message = dict["customerMessage"] as? String ?? ""
+        if failure.isEmpty && message.isEmpty { return fallback }
+        return [failure, message].filter { !$0.isEmpty }.joined(separator: ": ")
+    }
+
     // MARK: - URL bag
 
-    /// Fetches the store URL bag (`init.itunes.apple.com/bag.xml?ix=6`),
-    /// which resolves the storefront country map among other endpoints.
+    /// Fetches the store URL bag (`init.itunes.apple.com/bag.xml?ix=6`).
     public func fetchBag(guid: String) async throws -> [String: Any] {
-        var url = URL(string: "https://\(Constants.initDomain)/bag.xml?ix=6")!
+        var urlString = "https://\(Constants.initDomain)/bag.xml?ix=6"
         if !guid.isEmpty {
-            url = URL(string: "https://\(Constants.initDomain)/bag.xml?ix=6&guid=\(guid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? guid)")!
+            let encoded = guid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? guid
+            urlString += "&guid=\(encoded)"
         }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: URL(string: urlString)!)
         request.setValue("application/xml", forHTTPHeaderField: "Accept")
-        let (data, _) = try await self.session.data(for: request)
+        let (data, _) = try await session.data(for: request)
         return try StoreClient.parsePlist(data)
     }
 
     // MARK: - Authentication
 
-    /// Signs in with an Apple ID. Returns a `Session` usable for lookup,
-    /// purchase and download.
+    /// Signs in with an Apple ID.
     ///
-    /// - Parameter guid: a stable device identifier; MAC address without
-    ///   separators is what ipatool uses on desktop.
-    public func authenticate(email: String, password: String, guid: String,
-                             storeFront: String = Constants.defaultStoreFront) async throws -> Session {
-        let payload = try StoreClient.plistPayload([
-            "appleId": email,
-            "attempt": "1",
-            "guid": guid,
-            "password": password,
-            "rmp": "0",
-            "why": "signIn",
-        ])
-        var request = URLRequest(url: URL(string: "https://\(Constants.storeDomain)\(Constants.authPath)")!)
-        request.httpMethod = "POST"
-        request.httpBody = payload
-        request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
-        request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
+    /// - Parameters:
+    ///   - guid: stable 12-hex-digit device identifier.
+    ///   - authCode: 6-digit 2FA code, appended to the password on retry.
+    /// - Returns: `.signedIn` with a reusable session, or
+    ///   `.needsTwoFactorAuthentication` when Apple asks for a code.
+    public func login(email: String, password: String, guid: String,
+                      authCode: String? = nil,
+                      storeFront: String = Constants.defaultStoreFront) async throws -> LoginOutcome {
+        var endpoint = URL(string: "https://\(Constants.storeDomain)\(Constants.authPath)")!
+        var attempt = 1
+        var redirects = 0
+        let code = authCode
 
-        let (data, response) = try await session.data(for: request)
-        let dict = try StoreClient.parsePlist(data)
-        if let failure = dict["failureType"] as? String {
-            let message = (dict["customerMessage"] as? String) ?? "authentication failed"
-            throw IPAFetcherError.store("login failed (\(failure)): \(message)")
+        while true {
+            let payload = try StoreClient.plistPayload([
+                "appleId": email,
+                "attempt": String(attempt),
+                "guid": guid,
+                "password": password + (code?.replacingOccurrences(of: " ", with: "") ?? ""),
+                "rmp": "0",
+                "why": "signIn",
+            ])
+            var request = URLRequest(url: endpoint)
+            request.httpMethod = "POST"
+            request.httpBody = payload
+            request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
+            request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue(storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
+
+            let (data, response) = try await session.data(for: request)
+            let http = response as? HTTPURLResponse
+            let status = http?.statusCode ?? 0
+
+            // The store redirects to a pod host; replay the same POST there.
+            if (300..<400).contains(status),
+               let location = http?.value(forHTTPHeaderField: "location"),
+               let target = URL(string: location, relativeTo: endpoint)?.absoluteURL {
+                guard redirects < Constants.maxLoginRedirects else {
+                    throw IPAFetcherError.store("too many authentication redirects")
+                }
+                redirects += 1
+                endpoint = target
+                continue
+            }
+
+            let dict = try StoreClient.parsePlist(data)
+
+            if attempt == 1 && (dict["failureType"] as? String) == "-5000" {
+                attempt += 1
+                continue
+            }
+            if (dict["failureType"] as? String ?? "").isEmpty,
+               (dict["customerMessage"] as? String) == "MZFinance.BadLogin.Configurator_message" {
+                if code == nil { return .needsTwoFactorAuthentication }
+                throw IPAFetcherError.store("2FA code was not accepted; try a fresh code")
+            }
+            if let failure = dict["failureType"] as? String, !failure.isEmpty {
+                throw IPAFetcherError.store("login failed (\(StoreClient.failureMessage(dict, fallback: "")))")
+            }
+            if let message = dict["customerMessage"] as? String, !message.isEmpty,
+               dict["passwordToken"] == nil {
+                throw IPAFetcherError.store("login failed: \(message)")
+            }
+            guard let dsid = dict["dsPersonId"] as? String,
+                  let token = dict["passwordToken"] as? String else {
+                throw IPAFetcherError.store("login response is missing dsPersonId/passwordToken")
+            }
+            let account = dict["accountInfo"] as? [String: Any]
+            let emailOut = (account?["appleId"] as? String) ?? email
+            return .signedIn(Session(email: emailOut, directoryServicesID: dsid, passwordToken: token,
+                                     storeFront: storeFront,
+                                     pod: http?.value(forHTTPHeaderField: "pod")))
         }
-        guard let dsid = dict["dsPersonId"] as? String,
-              let token = dict["passwordToken"] as? String else {
-            throw IPAFetcherError.store("login response is missing dsPersonId/passwordToken")
-        }
-        let pod = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "pod")
-        return Session(email: email, directoryServicesID: dsid, passwordToken: token,
-                       storeFront: storeFront, pod: pod)
     }
 
     // MARK: - Search and lookup
@@ -161,6 +237,7 @@ public struct StoreClient: Sendable {
         components.queryItems = [
             URLQueryItem(name: "bundleId", value: bundleID),
             URLQueryItem(name: "country", value: country),
+            URLQueryItem(name: "entity", value: "software"),
         ]
         let (data, _) = try await session.data(from: components.url!)
         return try StoreClient.parseLookup(data)
@@ -180,24 +257,62 @@ public struct StoreClient: Sendable {
               let results = json["results"] as? [[String: Any]] else {
             throw IPAFetcherError.store("unexpected search response")
         }
-        return results.compactMap { item in
-            guard let id = item["trackId"] as? Int64 ?? (item["trackId"] as? Int).map(Int64.init),
-                  let bundle = item["bundleId"] as? String,
-                  let name = item["trackName"] as? String else { return nil }
-            return App(id: id, bundleID: bundle, name: name, price: item["price"] as? Double ?? 0)
-        }
+        return results.compactMap(StoreClient.parseAppItem)
+    }
+
+    static func parseAppItem(_ item: [String: Any]) -> App? {
+        guard let id = (item["trackId"] as? NSNumber)?.int64Value,
+              let bundle = item["bundleId"] as? String,
+              let name = item["trackName"] as? String else { return nil }
+        return App(id: id, bundleID: bundle, name: name,
+                   price: (item["price"] as? NSNumber)?.doubleValue ?? 0,
+                   version: item["version"] as? String)
     }
 
     static func parseLookup(_ data: Data) throws -> App {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = json["results"] as? [[String: Any]],
               let item = results.first,
-              let id = item["trackId"] as? Int64 ?? (item["trackId"] as? Int).map(Int64.init),
-              let bundle = item["bundleId"] as? String,
-              let name = item["trackName"] as? String else {
+              let app = parseAppItem(item) else {
             throw IPAFetcherError.store("app not found in the store")
         }
-        return App(id: id, bundleID: bundle, name: name, price: item["price"] as? Double ?? 0)
+        return app
+    }
+
+    // MARK: - Shared commerce request
+
+    private func commerceRequest(path: String, session: Session, guid: String,
+                                 payload: [String: Any]) throws -> URLRequest {
+        let podPrefix = session.pod.map { "p\($0)-" } ?? ""
+        var components = URLComponents(string: "https://\(podPrefix)\(Constants.storeDomain)\(path)")!
+        components.queryItems = [URLQueryItem(name: "guid", value: guid)]
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "POST"
+        request.httpBody = try StoreClient.plistPayload(payload)
+        request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
+        request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(session.directoryServicesID, forHTTPHeaderField: "iCloud-DSID")
+        request.setValue(session.storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
+        request.setValue(session.directoryServicesID, forHTTPHeaderField: "X-Dsid")
+        request.setValue(session.passwordToken, forHTTPHeaderField: "X-Token")
+        return request
+    }
+
+    private func sendCommerce(_ request: URLRequest) async throws -> [String: Any] {
+        let (data, response) = try await session.data(for: request)
+        let http = response as? HTTPURLResponse
+        if http?.statusCode == 429 {
+            throw IPAFetcherError.store("Apple rate-limited the request; try again later")
+        }
+        let dict = try StoreClient.parsePlist(data)
+        switch dict["failureType"] as? String {
+        case "2034", "2042"?:
+            throw IPAFetcherError.store("password token expired; sign in again")
+        case "9610"?:
+            throw IPAFetcherError.store("license not found; acquire the app first")
+        default:
+            return dict
+        }
     }
 
     // MARK: - Purchase
@@ -208,13 +323,7 @@ public struct StoreClient: Sendable {
         guard app.price <= 0 else {
             throw IPAFetcherError.store("purchasing paid apps is not supported")
         }
-        try await purchase(app, session: session, guid: guid, pricing: Constants.pricingAppStore)
-    }
-
-    private func purchase(_ app: App, session: Session, guid: String, pricing: String) async throws {
-        let podPrefix = session.pod.map { "p\($0)-" } ?? ""
-        let url = URL(string: "https://\(podPrefix)\(Constants.storeDomain)\(Constants.purchasePath)")!
-        let payload = try StoreClient.plistPayload([
+        let request = try commerceRequest(path: Constants.purchasePath, session: session, guid: guid, payload: [
             "appExtVrsId": "0",
             "hasAskedToFulfillPreorder": "true",
             "buyWithoutAuthorization": "true",
@@ -224,57 +333,71 @@ public struct StoreClient: Sendable {
             "origPage": "Software-\(app.id)",
             "origPageLocation": "Buy",
             "price": "0",
-            "pricingParameters": pricing,
+            "pricingParameters": Constants.pricingAppStore,
             "productType": "C",
             "salableAdamId": String(app.id),
         ])
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.httpBody = payload
-        request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
-        request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(session.directoryServicesID, forHTTPHeaderField: "iCloud-DSID")
-        request.setValue(session.directoryServicesID, forHTTPHeaderField: "X-Dsid")
-        request.setValue(session.storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
-        request.setValue(session.passwordToken, forHTTPHeaderField: "X-Token")
-
-        let (data, _) = try await self.session.data(for: request)
-        let dict = try StoreClient.parsePlist(data)
-        if let failure = dict["failureType"] as? String,
-           failure != "5002" { // already owned
-            throw IPAFetcherError.store("purchase failed (\(failure)): \((dict["customerMessage"] as? String) ?? "")")
+        let dict = try await sendCommerce(request)
+        if let failure = dict["failureType"] as? String, failure != "5002" { // 5002: already owned
+            throw IPAFetcherError.store("purchase failed (\(StoreClient.failureMessage(dict, fallback: "")))")
         }
     }
 
     // MARK: - Download
 
-    /// Requests the app package (`volumeStoreDownloadProduct`) and downloads
-    /// the IPA to `directory`, returning its location plus the SINF records
-    /// the store hands back.
-    public func download(_ app: App, session: Session, guid: String,
-                         directory: URL, progress: ((Int64, Int64) -> Void)? = nil) async throws -> DownloadResult {
-        let podPrefix = session.pod.map { "p\($0)-" } ?? ""
-        let url = URL(string: "https://\(podPrefix)\(Constants.storeDomain)\(Constants.downloadPath)?guid=\(guid)")!
-        let payload = try StoreClient.plistPayload([
+    private func downloadProduct(_ app: App, session: Session, guid: String,
+                                 externalVersionID: String? = nil) async throws -> [String: Any] {
+        var payload: [String: Any] = [
             "creditDisplay": "",
             "guid": guid,
             "salableAdamId": String(app.id),
             "serialNumber": "0",
-        ])
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.httpBody = payload
-        request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
-        request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(session.directoryServicesID, forHTTPHeaderField: "iCloud-DSID")
-        request.setValue(session.storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
-        request.setValue(session.directoryServicesID, forHTTPHeaderField: "X-Dsid")
-        request.setValue(session.passwordToken, forHTTPHeaderField: "X-Token")
+        ]
+        if let externalVersionID {
+            payload["externalVersionId"] = externalVersionID
+        }
+        let request = try commerceRequest(path: Constants.downloadPath, session: session,
+                                          guid: guid, payload: payload)
+        return try await sendCommerce(request)
+    }
 
-        let (data, _) = try await self.session.data(for: request)
-        let dict = try StoreClient.parsePlist(data)
-        if let failure = dict["failureType"] as? String {
-            throw IPAFetcherError.store("download failed (\(failure)): \((dict["customerMessage"] as? String) ?? "")")
+    /// Asks the store for the app package and returns its metadata, version
+    /// history and the SINF records (without downloading the IPA itself).
+    public func versions(_ app: App, session: Session, guid: String) async throws -> Versions {
+        let dict = try await downloadProduct(app, session: session, guid: guid)
+        return try StoreClient.parseVersions(dict)
+    }
+
+    static func parseVersions(_ dict: [String: Any]) throws -> Versions {
+        guard let items = dict["songList"] as? [[String: Any]], let item = items.first,
+              let metadata = item["metadata"] as? [String: Any] else {
+            throw IPAFetcherError.store("download response has no metadata")
+        }
+        if let failure = dict["failureType"] as? String, !failure.isEmpty {
+            throw IPAFetcherError.store("download failed (\(StoreClient.failureMessage(dict, fallback: "")))")
+        }
+        // The store lists versions oldest first; expose them newest first.
+        let all = ((metadata["softwareVersionExternalIdentifiers"] as? [Any])?.map { "\($0)" } ?? []).reversed().map { $0 }
+        guard let latest = metadata["softwareVersionExternalIdentifier"].map({ "\($0)" }) else {
+            throw IPAFetcherError.store("download response has no latest version")
+        }
+        return Versions(all: all, latest: latest)
+    }
+
+    /// Requests the app package and downloads the IPA to `directory`.
+    ///
+    /// - Parameter externalVersionID: pin a version from `versions`; `nil`
+    ///   downloads the latest.
+    /// - Returns: the IPA location plus the SINF records and metadata needed
+    ///   by `IPAPackager` to make it decryptable.
+    public func download(_ app: App, session: Session, guid: String,
+                         directory: URL,
+                         externalVersionID: String? = nil,
+                         progress: (@Sendable (Int64) -> Void)? = nil) async throws -> DownloadResult {
+        let dict = try await downloadProduct(app, session: session, guid: guid,
+                                             externalVersionID: externalVersionID)
+        if let failure = dict["failureType"] as? String, !failure.isEmpty {
+            throw IPAFetcherError.store("download failed (\(StoreClient.failureMessage(dict, fallback: "")))")
         }
         guard let items = dict["songList"] as? [[String: Any]], let item = items.first,
               let urlString = item["URL"] as? String, let packageURL = URL(string: urlString) else {
@@ -282,18 +405,17 @@ public struct StoreClient: Sendable {
         }
 
         var sinfs: [Sinf] = []
-        if let raw = item["sinfs"] as? [[String: Any]] {
-            for s in raw {
-                if let id = s["id"] as? Int64 ?? (s["id"] as? Int).map(Int64.init),
-                   let d = s["data"] as? Data {
-                    sinfs.append(Sinf(id: id, data: d))
-                }
+        for raw in (item["sinfs"] as? [[String: Any]]) ?? [] {
+            if let id = (raw["id"] as? NSNumber)?.int64Value, let d = raw["sinf"] as? Data {
+                sinfs.append(Sinf(id: id, data: d))
             }
         }
         let metadata = (item["metadata"] as? [String: Any]) ?? [:]
 
         let destination = directory.appendingPathComponent("\(app.bundleID)_\(app.id).ipa")
+        try? FileManager.default.removeItem(at: destination)
         let (package, _) = try await self.session.data(from: packageURL)
+        progress?(Int64(package.count))
         try package.write(to: destination, options: .atomic)
         return DownloadResult(ipaURL: destination, sinfs: sinfs, metadata: metadata)
     }

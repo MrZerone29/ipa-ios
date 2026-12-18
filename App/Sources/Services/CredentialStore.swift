@@ -73,6 +73,32 @@ public enum CredentialStore {
         SecItemDelete(query as CFDictionary)
     }
 
+    /// Stable device GUID for App Store requests (iOS cannot read the MAC
+    /// address ipatool uses). Generated once and kept on this device.
+    public static func loadGUID() -> String? {
+        load(account: "guid", service: sessionService).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    public static func saveGUID(_ guid: String) {
+        try? save(Data(guid.utf8), account: "guid", service: sessionService)
+    }
+
+    public static func firstSession() -> StoreClient.Session? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: sessionService,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let items = result as? [[String: Any]] else { return nil }
+        let emails = items.compactMap { $0[kSecAttrAccount as String] as? String }
+            .filter { $0 != "guid" }
+            .sorted()
+        return emails.first.flatMap(loadSession(email:))
+    }
+
     // MARK: - Generic item
 
     static func save(_ data: Data, account: String, service: String) throws {

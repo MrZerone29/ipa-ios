@@ -2,17 +2,10 @@ import IPAFetcherCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct HomeView: View {
-    private func reloadAccounts() {
-        Task { @MainActor in
-            availableAccounts = CredentialStore.accounts()
-            if !availableAccounts.contains(credentialAccount) {
-                credentialAccount = availableAccounts.first ?? ""
-            }
-        }
-    }
-
-    @StateObject private var job = DecryptJobModel()
+/// Decrypt tab: import an IPA (from Files/iCloud Drive) and a credential,
+/// then decrypt.
+struct DecryptView: View {
+    @StateObject private var job = IPAJobModel()
     @State private var pickingIPA = false
     @State private var pickingCredential = false
     @State private var exporting = false
@@ -42,6 +35,9 @@ struct HomeView: View {
                 }
 
                 Section("Giải mã IPA") {
+                    Text("IPA có thể lấy từ Files hoặc iCloud Drive (trình duyệt file hiện cả hai).")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Button("Chọn file IPA") { pickingIPA = true }
                     Toggle("Giải mã tất cả slice (arm64 + arm64e)", isOn: $allSlices)
                     Toggle("Giữ Watch app", isOn: $keepWatch)
@@ -55,6 +51,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             ProgressView(value: job.fraction)
                             Text(message).font(.footnote)
+                            Button("Huỷ", role: .destructive) { job.cancel() }
                         }
                     case .done(let message):
                         Text(message).foregroundStyle(.green)
@@ -64,7 +61,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationTitle("IPAFetcher")
+            .navigationTitle("Giải mã")
             .onAppear(perform: reloadAccounts)
             .fileImporter(isPresented: $pickingCredential, allowedContentTypes: [.data]) { result in
                 do {
@@ -81,28 +78,24 @@ struct HomeView: View {
                     credentialError = error.localizedDescription
                 }
             }
-            .fileImporter(isPresented: $pickingIPA, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
+            .fileImporter(isPresented: $pickingIPA,
+                          allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
                 if case .success(let url) = result {
-                    job.start(input: url, credentialAccount: credentialAccount,
-                              allSlices: allSlices, keepWatch: keepWatch)
+                    job.start(.init(app: nil, session: nil, guid: "", externalVersionID: nil,
+                                    decrypt: true, credentialAccount: credentialAccount,
+                                    allSlices: allSlices, keepWatch: keepWatch, localIPA: url))
                 }
             }
             .sheet(isPresented: $exporting) {
-                if let url = job.outputURL {
-                    ShareSheet(items: [url])
-                }
+                if let url = job.outputURL { ShareSheet(items: [url]) }
             }
         }
     }
-}
 
-/// UIActivityViewController wrapper for the share sheet.
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    private func reloadAccounts() {
+        availableAccounts = CredentialStore.accounts()
+        if !availableAccounts.contains(credentialAccount) {
+            credentialAccount = availableAccounts.first ?? ""
+        }
     }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

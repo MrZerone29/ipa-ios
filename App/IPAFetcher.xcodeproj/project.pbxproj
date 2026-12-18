@@ -8,19 +8,25 @@ objects = {
 
 /* Begin PBXBuildFile section */
 		7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */; };
-		78AF47C41FA459618A5CD3F6 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121D1B8559775AF9A0FB0454 /* HomeView.swift */; };
-		458585E0A3C7513EAA6CC9A1 /* DecryptJobModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B18CB082BA55E039A27313F /* DecryptJobModel.swift */; };
 		78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */; };
 		313CD16341E9532398DEC0E4 /* IPAFetcher.app in Frameworks */ = {isa = PBXBuildFile; productRef = 4139DA9CE96C5008BD7D3968 /* IPAFetcherCore */; };
+                B412F6CFDBC7C542A4183A53 /* StoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110BD08CCFFD01D8E5F441DA /* StoreView.swift */; };
+                09A65911E8FBE84E072D164E /* DecryptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83719BED1827A757FE4310D4 /* DecryptView.swift */; };
+                A2633A62AECF06CF4DCD972A /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D29D7424039EC53FF71A8F /* ShareSheet.swift */; };
+                324D4BEDD77AE436CEB7EC71 /* IPAJobModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A73FFEDD1096362F7429645 /* IPAJobModel.swift */; };
+                A6070B9CF28E71610AA267AE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A790BB479B2477E3A634A1EB /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/IPAFetcherApp.swift"; sourceTree = "<group>"; };
-		121D1B8559775AF9A0FB0454 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/HomeView.swift"; sourceTree = "<group>"; };
-		1B18CB082BA55E039A27313F /* DecryptJobModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Models/DecryptJobModel.swift"; sourceTree = "<group>"; };
 		5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Services/CredentialStore.swift"; sourceTree = "<group>"; };
 		1D909E5F60A55BB3967BEBD9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 B2FBBAA9BE915C8691F1B6FE /* IPAFetcher.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IPAFetcher.app; sourceTree = BUILT_PRODUCTS_DIR; };
+                110BD08CCFFD01D8E5F441DA /* StoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/StoreView.swift"; sourceTree = "<group>"; };
+                83719BED1827A757FE4310D4 /* DecryptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/DecryptView.swift"; sourceTree = "<group>"; };
+                F5D29D7424039EC53FF71A8F /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/ShareSheet.swift"; sourceTree = "<group>"; };
+                9A73FFEDD1096362F7429645 /* IPAJobModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Models/IPAJobModel.swift"; sourceTree = "<group>"; };
+                A790BB479B2477E3A634A1EB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -47,8 +53,6 @@ sourceTree = "<group>";
 isa = PBXGroup;
 children = (
 				0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */,
-				121D1B8559775AF9A0FB0454 /* HomeView.swift */,
-				1B18CB082BA55E039A27313F /* DecryptJobModel.swift */,
 				5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */,
 				1D909E5F60A55BB3967BEBD9 /* Info.plist */,
 );
@@ -126,6 +130,7 @@ D3268D30667658D1B4149A2A /* Resources */ = {
 isa = PBXResourcesBuildPhase;
 buildActionMask = 2147483647;
 files = (
+A6070B9CF28E71610AA267AE /* Assets.xcassets in Resources */,
 );
 runOnlyForDeploymentPostprocessing = 0;
 };
@@ -137,9 +142,11 @@ isa = PBXSourcesBuildPhase;
 buildActionMask = 2147483647;
 files = (
 7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */,
-78AF47C41FA459618A5CD3F6 /* HomeView.swift in Sources */,
-458585E0A3C7513EAA6CC9A1 /* DecryptJobModel.swift in Sources */,
 78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */,
+B412F6CFDBC7C542A4183A53 /* StoreView.swift in Sources */,
+09A65911E8FBE84E072D164E /* DecryptView.swift in Sources */,
+A2633A62AECF06CF4DCD972A /* ShareSheet.swift in Sources */,
+324D4BEDD77AE436CEB7EC71 /* IPAJobModel.swift in Sources */,
 );
 runOnlyForDeploymentPostprocessing = 0;
 };
@@ -194,6 +201,7 @@ name = Release;
 30340C7F88FA5186A216F3E3 /* Debug */ = {
 isa = XCBuildConfiguration;
 buildSettings = {
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 CODE_SIGN_IDENTITY = "Apple Development";
 CODE_SIGN_STYLE = Automatic;
@@ -224,6 +232,7 @@ name = Debug;
 9915B6B188775D018667B30C /* Release */ = {
 isa = XCBuildConfiguration;
 buildSettings = {
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 CODE_SIGN_IDENTITY = "Apple Development";
 CODE_SIGN_STYLE = Automatic;
 CURRENT_PROJECT_VERSION = 1;
