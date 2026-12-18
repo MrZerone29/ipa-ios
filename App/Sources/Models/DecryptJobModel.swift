@@ -53,13 +53,13 @@ public final class DecryptJobModel: ObservableObject {
                 options.onProgress = progress
 
                 let scoped = input.startAccessingSecurityScopedResource()
-                let summary = try await Task.detached(priority: .userInitiated) {
+                let summary = try await Task.detached(priority: .userInitiated) { () throws -> IPADecryptor.Summary in
                     defer { if scoped { input.stopAccessingSecurityScopedResource() } }
                     try IPADecryptor.decrypt(source: input, destination: out,
                                              credentials: .init(standard: credential), options: options)
                 }.value
 
-                let verify = try await Task.detached {
+                let verify = try await Task.detached { () throws -> IPAInspector.VerifyResult in
                     try IPAInspector.verify(ipa: out)
                 }.value
                 guard verify.ok else {
