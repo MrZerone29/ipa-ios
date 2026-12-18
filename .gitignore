@@ -1,6 +1,7 @@
 .build/
 build/
 *.ipa
+!Tests/Fixtures/*.ipa
 DerivedData/
 xcuserdata/
 .swiftpm/

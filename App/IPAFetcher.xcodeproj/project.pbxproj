@@ -276,7 +276,7 @@ defaultConfigurationName = Release;
 /* Begin XCLocalSwiftPackageReference section */
 01525D531DE458FAB1EB4ABA /* XCLocalSwiftPackageReference "../.." */ = {
 isa = XCLocalSwiftPackageReference;
-relativePath = "../..";
+relativePath = "..";
 };
 /* End XCLocalSwiftPackageReference section */
 
