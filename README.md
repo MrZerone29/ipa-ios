@@ -21,7 +21,9 @@ Sources/IPAFetcherCore/     Swift package (platform-independent core)
   Zip.swift                   streaming ZIP reader/writer, CRC-32
   IPADecryptor.swift          IPA planning, filtering, assembly
   IPAInspector.swift          post-decrypt verification, Info.plist
-  StoreClient.swift           App Store HTTP client (login/lookup/purchase/download)
+  StoreClient.swift           App Store HTTP client (login/2FA, lookup/search,
+                              versions, purchase, download)
+  IPAPackager.swift           injects iTunesMetadata.plist + SINF into downloads
 Tests/IPAFetcherCoreTests/  unit + end-to-end fixture tests
 Tests/Fixtures/             encrypted IPAs made by the Python reference
 Scripts/make_fixtures.py    regenerates the fixtures
@@ -58,13 +60,32 @@ provisioning profile used for development.
 
 ## Usage
 
+The app has two tabs.
+
+### App Store tab
+
+1. Sign in with your Apple ID (and the 6-digit 2FA code when asked). The
+   session and a stable device GUID are kept in the Keychain.
+2. Search by name or bundle ID. Selecting an app loads its **version history**
+   from the store.
+3. Pick **Mới nhất** (latest) or a specific version from the history, then
+   **Tải**. The app acquires the license, downloads the IPA, injects
+   `iTunesMetadata.plist` and the SINF records, and (optionally) decrypts it
+   right away with your saved credential.
+
+If Apple refuses the login on iOS (expected for most accounts, see below),
+IPA fetching still works from a `StoreClient.Session` obtained elsewhere.
+
+### Decrypt tab
+
 1. Create a 16-byte credential for your Apple ID once, on a computer, with
    [ipadecrypt](https://github.com/londek/ipadecrypt) `bootstrap`. The credential
    is tied to the Apple ID: it only decrypts apps that account owns.
 2. In the app, tap **Nhập credential.bin** and pick the file. It is stored in the
    Keychain (this device only, never backed up).
-3. Tap **Chọn file IPA** and pick an IPA. Output goes to the app's Documents
-   folder as `<name>.decrypted.ipa`, shareable from the same screen.
+3. Tap **Chọn file IPA** and pick an IPA from Files or iCloud Drive. Output
+   goes to the app's Documents folder as `<name>.decrypted.ipa`, shareable
+   from the same screen.
 
 Options: decrypt every FAT slice (arm64 + arm64e) or keep the Watch app.
 
@@ -99,16 +120,16 @@ longer accepts a plain HTTP login for most accounts: ipatool has to emulate
 Apple's own framework to produce an accepted request, and that cannot be done
 in pure Swift on iOS. So:
 
-- The app is decrypt-first: import an IPA obtained elsewhere and decrypt it.
-- `StoreClient.authenticate` sends the same request ipatool sends and returns a
-  clear error when Apple refuses it.
+- `StoreClient.login` sends the same request ipatool sends (including the
+  store pod redirect and 2FA retry) and returns a clear error when Apple
+  refuses it.
 - If you have credentials from a successful login elsewhere (dsid, password
   token, storefront), construct a `StoreClient.Session` directly and use
-  `lookup`, `purchase` and `download`.
+  `lookup`, `versions`, `purchase` and `download`.
 
-Note: a downloaded IPA's SINF records come from the store response; the app
-currently does not inject them into the IPA (ipatool does this with
-`--sinfs`), so a downloaded IPA may not decrypt until they are written in.
+Downloaded IPAs are completed with `IPAPackager`, which writes
+`iTunesMetadata.plist` and the SINF records exactly like ipatool, so they are
+ready for the decrypt engine.
 
 ## Security notes
 
@@ -118,6 +139,12 @@ currently does not inject them into the IPA (ipatool does this with
 - Decrypted IPAs contain the app's code. Use this for apps you legally own;
   do not redistribute decrypted IPAs.
 - The AES/MD5 implementations are for format compatibility, not new security.
+
+## App icon
+
+`App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` is a generated
+1024x1024 icon (gradient tile, download arrow, tray), wired through
+`ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
 
 ## Release policy
 
