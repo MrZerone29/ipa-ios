@@ -1,4 +1,5 @@
 import Foundation
+import IPAFetcherCore
 import Security
 
 /// Keychain storage for FairPlay credentials and App Store sessions.
