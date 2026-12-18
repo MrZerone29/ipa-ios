@@ -1,1 +1,138 @@
-# ipa-ios
+# IPAFetcher
+
+An iOS app plus Swift package that decrypts App Store IPA files (FairPlay)
+and talks to the private App Store endpoints to fetch IPAs.
+
+The decryption engine is a pure Swift port of the open fairplay-decrypt
+research implementation (`core.py`) and londek/ipadecrypt's `internal/fairplay`,
+`internal/macho` and `internal/pipeline`. The store client is a port of
+majd/ipatool (MIT). No Apple device or jailbreak is needed for decryption.
+
+## Layout
+
+```
+Sources/IPAFetcherCore/     Swift package (platform-independent core)
+  ByteSource.swift            byte source abstraction, errors
+  MachO.swift                 Mach-O / FAT parsing, encryption info
+  SINF.swift                  SINF atom parsing
+  FairPlay.swift              page-key derivation + binary decryption
+  Crypto.swift                portable AES-128 and MD5
+  Deflate.swift               streaming raw deflate on zlib
+  Zip.swift                   streaming ZIP reader/writer, CRC-32
+  IPADecryptor.swift          IPA planning, filtering, assembly
+  IPAInspector.swift          post-decrypt verification, Info.plist
+  StoreClient.swift           App Store HTTP client (login/lookup/purchase/download)
+Tests/IPAFetcherCoreTests/  unit + end-to-end fixture tests
+Tests/Fixtures/             encrypted IPAs made by the Python reference
+Scripts/make_fixtures.py    regenerates the fixtures
+App/                        SwiftUI iOS app (Xcode project)
+.github/workflows/build.yml CI: Linux tests, macOS app build, tag releases
+```
+
+## Build
+
+### Core package (Linux or macOS)
+
+```bash
+apt-get install -y zlib1g-dev     # Linux only; zlib ships with Xcode SDKs
+swift build
+swift test
+```
+
+### iOS app
+
+Needs Xcode 15+ (macOS):
+
+```bash
+xcodebuild -project App/IPAFetcher.xcodeproj -scheme IPAFetcher \
+  -configuration Release -sdk iphoneos -derivedDataPath build \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+CI does this on `macos-15` and uploads an unsigned `IPAFetcher.ipa` artifact.
+Sign it with your own certificate/provisioning profile before installing
+(for example with Sideloadly, AltStore, TrollStore or a developer cert).
+
+The app's bundle ID is `app.jackfruit2857.elephant6281`, matching the
+provisioning profile used for development.
+
+## Usage
+
+1. Create a 16-byte credential for your Apple ID once, on a computer, with
+   [ipadecrypt](https://github.com/londek/ipadecrypt) `bootstrap`. The credential
+   is tied to the Apple ID: it only decrypts apps that account owns.
+2. In the app, tap **Nhập credential.bin** and pick the file. It is stored in the
+   Keychain (this device only, never backed up).
+3. Tap **Chọn file IPA** and pick an IPA. Output goes to the app's Documents
+   folder as `<name>.decrypted.ipa`, shareable from the same screen.
+
+Options: decrypt every FAT slice (arm64 + arm64e) or keep the Watch app.
+
+Files can also be dropped into the app's Documents folder through the Files app
+(`UIFileSharingEnabled`).
+
+## What decryption supports
+
+- Regular App Store apps: 4 KB FairPlay pages, page keys from SUPF/SUPP,
+  SINF priv record unwrapped with the account credential.
+- FAT binaries with several slices (arm64, arm64e) with `allSlices`.
+- Both SINF generations and page-key files (`.supf`, `.v5.supf`, `.supp`,
+  `.v4.supp`), preferring the newest.
+
+### Not supported
+
+- Apps with a new `SC_Info` license format the reference implementation does
+  not handle either. These fail with `Unsupported: ...`.
+- armv7 (32-bit) slices, which need an older pipeline.
+- Apple Arcade apps unless you also import the account's Arcade credential
+  (the app reads it if present via `Credentials.arcade`, the UI currently only
+  imports the standard one).
+- IPAs you do not own with the account that made the credential.
+
+## Store client limits (important)
+
+`StoreClient` ports the HTTP flow of ipatool: URL bag, authenticate,
+iTunes lookup/search, `buyProduct` and `volumeStoreDownloadProduct`.
+
+**Signing in from iOS is expected to fail.** Apple's authenticate endpoint no
+longer accepts a plain HTTP login for most accounts: ipatool has to emulate
+Apple's own framework to produce an accepted request, and that cannot be done
+in pure Swift on iOS. So:
+
+- The app is decrypt-first: import an IPA obtained elsewhere and decrypt it.
+- `StoreClient.authenticate` sends the same request ipatool sends and returns a
+  clear error when Apple refuses it.
+- If you have credentials from a successful login elsewhere (dsid, password
+  token, storefront), construct a `StoreClient.Session` directly and use
+  `lookup`, `purchase` and `download`.
+
+Note: a downloaded IPA's SINF records come from the store response; the app
+currently does not inject them into the IPA (ipatool does this with
+`--sinfs`), so a downloaded IPA may not decrypt until they are written in.
+
+## Security notes
+
+- Credentials live in the Keychain with
+  `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`: no iCloud backup, no export.
+- Password tokens are never written to disk by the app.
+- Decrypted IPAs contain the app's code. Use this for apps you legally own;
+  do not redistribute decrypted IPAs.
+- The AES/MD5 implementations are for format compatibility, not new security.
+
+## Release policy
+
+Tags follow `vX.Y`:
+
+- **vX** increases for a new feature (and Y resets to 0).
+- **Y** increases only for bug fixes, keeping X.
+
+Examples: `v1.0` first release, `v1.1` a fix, `v2.0` after a new feature.
+Pushing a `v*` tag runs CI and publishes the IPA artifact as a GitHub release.
+
+## Credits and licenses
+
+- [londek/ipadecrypt](https://github.com/londek/ipadecrypt) (MIT): FairPlay pipeline.
+- [majd/ipatool](https://github.com/majd/ipatool) (MIT): App Store client flow.
+- EthanArbuckle/fairplay-decrypt: reference algorithm and test fixture generator.
+
+This repository is Apache-2.0 (see `LICENSE`).

@@ -1,0 +1,291 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {
+};
+objectVersion = 56;
+objects = {
+
+/* Begin PBXBuildFile section */
+		7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */; };
+		78AF47C41FA459618A5CD3F6 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121D1B8559775AF9A0FB0454 /* HomeView.swift */; };
+		458585E0A3C7513EAA6CC9A1 /* DecryptJobModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B18CB082BA55E039A27313F /* DecryptJobModel.swift */; };
+		78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */; };
+		313CD16341E9532398DEC0E4 /* IPAFetcher.app in Frameworks */ = {isa = PBXBuildFile; productRef = 4139DA9CE96C5008BD7D3968 /* IPAFetcherCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/IPAFetcherApp.swift"; sourceTree = "<group>"; };
+		121D1B8559775AF9A0FB0454 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/HomeView.swift"; sourceTree = "<group>"; };
+		1B18CB082BA55E039A27313F /* DecryptJobModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Models/DecryptJobModel.swift"; sourceTree = "<group>"; };
+		5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Services/CredentialStore.swift"; sourceTree = "<group>"; };
+		1D909E5F60A55BB3967BEBD9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+B2FBBAA9BE915C8691F1B6FE /* IPAFetcher.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IPAFetcher.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+C072A67E53855003B7AB9F1F /* Frameworks */ = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = (
+313CD16341E9532398DEC0E4 /* IPAFetcher.app in Frameworks */,
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+A557FB61DA6A517293C42851 = {
+isa = PBXGroup;
+children = (
+8D9C70C2F8355B168315DD66 /* App */,
+2CA25C9D0BAF5CE999A9B591 /* Products */,
+);
+sourceTree = "<group>";
+};
+8D9C70C2F8355B168315DD66 /* App */ = {
+isa = PBXGroup;
+children = (
+				0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */,
+				121D1B8559775AF9A0FB0454 /* HomeView.swift */,
+				1B18CB082BA55E039A27313F /* DecryptJobModel.swift */,
+				5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */,
+				1D909E5F60A55BB3967BEBD9 /* Info.plist */,
+);
+path = App;
+sourceTree = "<group>";
+};
+2CA25C9D0BAF5CE999A9B591 /* Products */ = {
+isa = PBXGroup;
+children = (
+B2FBBAA9BE915C8691F1B6FE /* IPAFetcher.app */,
+);
+name = Products;
+sourceTree = "<group>";
+};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+661708BBC57B59BD8B3C50C1 /* IPAFetcher */ = {
+isa = PBXNativeTarget;
+buildConfigurationList = 5976B122F4BC5AAFAC8E2970 /* Build configuration list for PBXNativeTarget "IPAFetcher" */;
+buildPhases = (
+5285E8F17843596EABEB2A9E /* Sources */,
+C072A67E53855003B7AB9F1F /* Frameworks */,
+D3268D30667658D1B4149A2A /* Resources */,
+);
+buildRules = (
+);
+dependencies = (
+);
+name = IPAFetcher;
+packageProductDependencies = (
+4139DA9CE96C5008BD7D3968 /* IPAFetcherCore */,
+);
+productName = IPAFetcher;
+productReference = B2FBBAA9BE915C8691F1B6FE /* IPAFetcher.app */;
+productType = "com.apple.product-type.application";
+};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+FFFBC33E5936591F83A0E56D /* Project object */ = {
+isa = PBXProject;
+attributes = {
+BuildIndependentTargetsInParallel = 1;
+LastSwiftUpdateCheck = 1500;
+LastUpgradeCheck = 1500;
+TargetAttributes = {
+661708BBC57B59BD8B3C50C1 = {
+CreatedOnToolsVersion = 15.0;
+};
+};
+};
+buildConfigurationList = 7CB4EF391DCC5E0AB9D611AB /* Build configuration list for PBXProject "IPAFetcher" */;
+compatibilityVersion = "Xcode 14.0";
+developmentRegion = en;
+hasScannedForEncodings = 0;
+knownRegions = (
+en,
+Base,
+);
+mainGroup = A557FB61DA6A517293C42851;
+packageReferences = (
+01525D531DE458FAB1EB4ABA /* XCLocalSwiftPackageReference "../.." */,
+);
+productRefGroup = 2CA25C9D0BAF5CE999A9B591 /* Products */;
+projectDirPath = "";
+projectRoot = "";
+targets = (
+661708BBC57B59BD8B3C50C1 /* IPAFetcher */,
+);
+};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+D3268D30667658D1B4149A2A /* Resources */ = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+5285E8F17843596EABEB2A9E /* Sources */ = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */,
+78AF47C41FA459618A5CD3F6 /* HomeView.swift in Sources */,
+458585E0A3C7513EAA6CC9A1 /* DecryptJobModel.swift in Sources */,
+78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */,
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+26B84EF12D73543CA3287A89 /* Debug */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+DEBUG_INFORMATION_FORMAT = dwarf;
+ENABLE_STRICT_OBJC_MSGSEND = YES;
+ENABLE_TESTABILITY = YES;
+GCC_C_LANGUAGE_STANDARD = gnu11;
+GCC_OPTIMIZATION_LEVEL = 0;
+GCC_PREPROCESSOR_DEFINITIONS = (
+"DEBUG=1",
+"$(inherited)",
+);
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+ONLY_ACTIVE_ARCH = YES;
+SDKROOT = iphoneos;
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+};
+name = Debug;
+};
+DB2C6AD1A70C51929CB0B011 /* Release */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+ENABLE_NS_ASSERTIONS = NO;
+ENABLE_STRICT_OBJC_MSGSEND = YES;
+GCC_C_LANGUAGE_STANDARD = gnu11;
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+MTL_ENABLE_DEBUG_INFO = NO;
+SDKROOT = iphoneos;
+SWIFT_COMPILATION_MODE = wholemodule;
+SWIFT_OPTIMIZATION_LEVEL = "-O";
+VALIDATE_PRODUCT = YES;
+};
+name = Release;
+};
+30340C7F88FA5186A216F3E3 /* Debug */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+CODE_SIGN_IDENTITY = "Apple Development";
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+DEVELOPMENT_ASSET_PATHS = "";
+ENABLE_PREVIEWS = YES;
+GENERATE_INFOPLIST_FILE = NO;
+INFOPLIST_FILE = App/Info.plist;
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = app.jackfruit2857.elephant6281;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Debug;
+};
+9915B6B188775D018667B30C /* Release */ = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_IDENTITY = "Apple Development";
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+ENABLE_PREVIEWS = YES;
+GENERATE_INFOPLIST_FILE = NO;
+INFOPLIST_FILE = App/Info.plist;
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = app.jackfruit2857.elephant6281;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+};
+name = Release;
+};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+7CB4EF391DCC5E0AB9D611AB /* Build configuration list for PBXProject "IPAFetcher" */ = {
+isa = XCConfigurationList;
+buildConfigurations = (
+26B84EF12D73543CA3287A89 /* Debug */,
+DB2C6AD1A70C51929CB0B011 /* Release */,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+5976B122F4BC5AAFAC8E2970 /* Build configuration list for PBXNativeTarget "IPAFetcher" */ = {
+isa = XCConfigurationList;
+buildConfigurations = (
+30340C7F88FA5186A216F3E3 /* Debug */,
+9915B6B188775D018667B30C /* Release */,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+01525D531DE458FAB1EB4ABA /* XCLocalSwiftPackageReference "../.." */ = {
+isa = XCLocalSwiftPackageReference;
+relativePath = "../..";
+};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+4139DA9CE96C5008BD7D3968 /* IPAFetcherCore */ = {
+isa = XCSwiftPackageProductDependency;
+productName = IPAFetcherCore;
+};
+/* End XCSwiftPackageProductDependency section */
+};
+rootObject = FFFBC33E5936591F83A0E56D /* Project object */;
+}
