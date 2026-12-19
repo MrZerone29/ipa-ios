@@ -175,6 +175,18 @@ public struct StoreClient: Sendable {
         return URL(string: "\(scheme)://\(host)\(path)")
     }
 
+    /// Parent authentication path to retry when Apple answers a redirect
+    /// without Location: `/auth/v1/native/fast[/]` → `/auth/v1/native`.
+    static func parentAuthEndpoint(_ endpoint: URL) -> URL? {
+        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else { return nil }
+        var path = components.path
+        while path.hasSuffix("/") { path.removeLast() }
+        guard path == "/auth/v1/native/fast" else { return nil }
+        components.path = "/auth/v1/native"
+        components.query = nil
+        return components.url
+    }
+
     // MARK: - Authentication
 
     /// Signs in with an Apple ID.
@@ -217,14 +229,28 @@ public struct StoreClient: Sendable {
             if (300..<400).contains(status), status != 303 {
                 guard let location = http?.value(forHTTPHeaderField: "location"),
                       let target = URL(string: location, relativeTo: endpoint)?.absoluteURL else {
+                    // Measured on auth.itunes.apple.com: POST /auth/v1/native/fast
+                    // answers 301 without Location, while /auth/v1/native answers
+                    // 200. Fall back to the parent path once instead of failing.
+                    if let fallback = StoreClient.parentAuthEndpoint(endpoint) {
+                        endpoint = fallback
+                        continue
+                    }
                     throw IPAFetcherError.store(
-                        "Apple trả HTTP \(status) không kèm Location từ \(endpoint.host ?? "?"); thử lại sau")
+                        "Apple trả HTTP \(status) không kèm Location từ \(endpoint.absoluteString); thử lại sau")
                 }
                 guard redirects < Constants.maxLoginRedirects else {
                     throw IPAFetcherError.store("too many authentication redirects")
                 }
                 redirects += 1
                 endpoint = target
+                continue
+            }
+
+            // A /fast endpoint that answers 404 (measured with a trailing
+            // slash) is as unusable as the 301: retry its parent path.
+            if status == 404, let fallback = StoreClient.parentAuthEndpoint(endpoint) {
+                endpoint = fallback
                 continue
             }
 

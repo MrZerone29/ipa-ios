@@ -111,6 +111,21 @@ final class PackagerTests: XCTestCase {
         XCTAssertNil(StoreClient.normalizedAuthEndpoint("not a url"))
     }
 
+    func testParentAuthEndpoint() {
+        // Measured: /auth/v1/native/fast answers 301 without Location, its
+        // parent /auth/v1/native answers 200.
+        XCTAssertEqual(StoreClient.parentAuthEndpoint(
+            URL(string: "https://auth.itunes.apple.com/auth/v1/native/fast")!)?.absoluteString,
+            "https://auth.itunes.apple.com/auth/v1/native")
+        XCTAssertEqual(StoreClient.parentAuthEndpoint(
+            URL(string: "https://auth.itunes.apple.com/auth/v1/native/fast/")!)?.absoluteString,
+            "https://auth.itunes.apple.com/auth/v1/native")
+        XCTAssertNil(StoreClient.parentAuthEndpoint(
+            URL(string: "https://auth.itunes.apple.com/auth/v1/native")!))
+        XCTAssertNil(StoreClient.parentAuthEndpoint(
+            URL(string: "https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate/")!))
+    }
+
     func testParseVersions() throws {
         let response: [String: Any] = [
             "songList": [[
