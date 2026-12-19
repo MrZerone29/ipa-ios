@@ -7,6 +7,8 @@ objectVersion = 56;
 objects = {
 
 /* Begin PBXBuildFile section */
+		B06D4AA9636CD25E600D35D4 /* ImportExportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE1A41FB5B8FB39BAA8D7FFB /* ImportExportStore.swift */; };
+		9CCC4166E0B3CFF59D48A58E /* FolderBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891B25DA5081BDC5E30E96DE /* FolderBrowser.swift */; };
 		7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */; };
 		78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */; };
 		313CD16341E9532398DEC0E4 /* IPAFetcher.app in Frameworks */ = {isa = PBXBuildFile; productRef = 4139DA9CE96C5008BD7D3968 /* IPAFetcherCore */; };
@@ -18,6 +20,8 @@ objects = {
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		EE1A41FB5B8FB39BAA8D7FFB /* ImportExportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Services/ImportExportStore.swift"; sourceTree = "<group>"; };
+		891B25DA5081BDC5E30E96DE /* FolderBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/FolderBrowser.swift"; sourceTree = "<group>"; };
 		0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Views/IPAFetcherApp.swift"; sourceTree = "<group>"; };
 		5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Services/CredentialStore.swift"; sourceTree = "<group>"; };
 		1D909E5F60A55BB3967BEBD9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -54,6 +58,7 @@ isa = PBXGroup;
 children = (
 				0A81E2EFDDB15DE0B0551178 /* IPAFetcherApp.swift */,
 				5EACB4190BD0513AA5AEA80F /* CredentialStore.swift */,
+				EE1A41FB5B8FB39BAA8D7FFB /* ImportExportStore.swift */,
 				1D909E5F60A55BB3967BEBD9 /* Info.plist */,
 );
 sourceTree = "<group>";
@@ -143,6 +148,8 @@ buildActionMask = 2147483647;
 files = (
 7B93CEDE96035769A91E574D /* IPAFetcherApp.swift in Sources */,
 78F3CDBA9CD15D5FA84CA380 /* CredentialStore.swift in Sources */,
+B06D4AA9636CD25E600D35D4 /* ImportExportStore.swift in Sources */,
+9CCC4166E0B3CFF59D48A58E /* FolderBrowser.swift in Sources */,
 B412F6CFDBC7C542A4183A53 /* StoreView.swift in Sources */,
 09A65911E8FBE84E072D164E /* DecryptView.swift in Sources */,
 A2633A62AECF06CF4DCD972A /* ShareSheet.swift in Sources */,

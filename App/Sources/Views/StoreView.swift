@@ -39,6 +39,7 @@ struct StoreView: View {
                     }
                 }
                 optionsSection
+                FolderBrowser()
                 statusSection
             }
             .navigationTitle("App Store")

@@ -83,14 +83,22 @@ IPA fetching still works from a `StoreClient.Session` obtained elsewhere.
    is tied to the Apple ID: it only decrypts apps that account owns.
 2. In the app, tap **Nhập credential.bin** and pick the file. It is stored in the
    Keychain (this device only, never backed up).
-3. Tap **Chọn file IPA** and pick an IPA from Files or iCloud Drive. Output
-   goes to the app's Documents folder as `<name>.decrypted.ipa`, shareable
-   from the same screen.
+3. Tap **Chọn file IPA** and pick an IPA from Files or iCloud Drive. The file is
+   copied into the app's `Import` folder first (a picker's security scope can be
+   revoked mid-job), and the decrypted result is written to `Export` as
+   `<name>.decrypted.ipa`, shareable from the same screen.
 
 Options: decrypt every FAT slice (arm64 + arm64e) or keep the Watch app.
 
-Files can also be dropped into the app's Documents folder through the Files app
-(`UIFileSharingEnabled`).
+The app keeps two folders in its Documents directory, listed in both tabs and
+also visible in the Files app (`UIFileSharingEnabled`):
+
+| Folder | Contents |
+|---|---|
+| `Import` | IPAs picked from Files/iCloud and IPAs downloaded by the App Store tab |
+| `Export` | Decrypted IPAs, ready to share or sign |
+
+Files can also be dropped straight into either folder through the Files app.
 
 ## What decryption supports
 

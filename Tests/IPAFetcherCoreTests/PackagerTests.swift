@@ -99,6 +99,18 @@ final class PackagerTests: XCTestCase {
         XCTAssertNotNil(reader.entry(named: "iTunesMetadata.plist"))
     }
 
+    func testNormalizedAuthEndpoint() {
+        // The native endpoint keeps its distinct path.
+        XCTAssertEqual(StoreClient.normalizedAuthEndpoint("https://auth.itunes.apple.com/auth/v1/native/fast")?.absoluteString,
+                       "https://auth.itunes.apple.com/auth/v1/native/fast")
+        XCTAssertEqual(StoreClient.normalizedAuthEndpoint("https://auth.itunes.apple.com/auth/v1/native")?.absoluteString,
+                       "https://auth.itunes.apple.com/auth/v1/native")
+        // The legacy MZFinance endpoint only answers on the slashed path.
+        XCTAssertEqual(StoreClient.normalizedAuthEndpoint("https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate")?.absoluteString,
+                       "https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate/")
+        XCTAssertNil(StoreClient.normalizedAuthEndpoint("not a url"))
+    }
+
     func testParseVersions() throws {
         let response: [String: Any] = [
             "songList": [[

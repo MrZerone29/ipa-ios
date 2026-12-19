@@ -40,13 +40,15 @@ struct DecryptView: View {
                 }
 
                 Section("Giải mã IPA") {
-                    Text("IPA có thể lấy từ Files hoặc iCloud Drive (trình duyệt file hiện cả hai).")
+                    Text("IPA có thể lấy từ Files hoặc iCloud Drive (trình duyệt file hiện cả hai). File được sao chép vào thư mục Import trước khi giải mã.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button("Chọn file IPA") { importing = .ipa }
                     Toggle("Giải mã tất cả slice (arm64 + arm64e)", isOn: $allSlices)
                     Toggle("Giữ Watch app", isOn: $keepWatch)
                 }
+
+                FolderBrowser()
 
                 Section("Trạng thái") {
                     switch job.state {

@@ -39,6 +39,8 @@ public struct StoreClient: Sendable {
         public static let defaultStoreFront = "143441-1,29"
         static let pricingAppStore = "STDQ"
         static let maxLoginRedirects = 5
+        /// Same as ipatool's maxAuthenticationRequestAttempts.
+        static let maxAuthAttempts = 3
     }
 
     /// What a successful authentication returns; matches ipatool's `Account`.
@@ -154,6 +156,25 @@ public struct StoreClient: Sendable {
         return try StoreClient.parsePlist(data)
     }
 
+    /// Normalizes the bag's authentication endpoint the way ipatool and
+    /// ipadecrypt do: the native endpoint keeps its path, the legacy
+    /// MZFinance path only answers on the slashed form.
+    static func normalizedAuthEndpoint(_ raw: String) -> URL? {
+        guard let components = URLComponents(string: raw), let host = components.host,
+              let scheme = components.scheme else { return nil }
+        let lower = host.lowercased()
+        var path = components.path
+        if lower.hasSuffix("buy.itunes.apple.com") {
+            path = Constants.authPath + "/"
+        } else if lower == "auth.itunes.apple.com",
+                  !["/auth/v1/native", "/auth/v1/native/fast"].contains(path) {
+            path = "/auth/v1/native/fast"
+        }
+        // Built as a string: Linux Foundation ignores `path` set on a fresh
+        // URLComponents when producing `url`.
+        return URL(string: "\(scheme)://\(host)\(path)")
+    }
+
     // MARK: - Authentication
 
     /// Signs in with an Apple ID.
@@ -169,6 +190,7 @@ public struct StoreClient: Sendable {
         var endpoint = try await authenticationEndpoint(guid: guid)
         var attempt = 1
         var redirects = 0
+        var transient = 0
         let code = authCode
 
         while true {
@@ -192,9 +214,12 @@ public struct StoreClient: Sendable {
             let status = http?.statusCode ?? 0
 
             // The store redirects to a pod host; replay the same POST there.
-            if (300..<400).contains(status),
-               let location = http?.value(forHTTPHeaderField: "location"),
-               let target = URL(string: location, relativeTo: endpoint)?.absoluteURL {
+            if (300..<400).contains(status), status != 303 {
+                guard let location = http?.value(forHTTPHeaderField: "location"),
+                      let target = URL(string: location, relativeTo: endpoint)?.absoluteURL else {
+                    throw IPAFetcherError.store(
+                        "Apple trả HTTP \(status) không kèm Location từ \(endpoint.host ?? "?"); thử lại sau")
+                }
                 guard redirects < Constants.maxLoginRedirects else {
                     throw IPAFetcherError.store("too many authentication redirects")
                 }
@@ -203,9 +228,23 @@ public struct StoreClient: Sendable {
                 continue
             }
 
+            // ipatool retries 204/403/404/429/5xx: Apple answers 204 (empty) to
+            // requests it cannot process, often because signed headers are missing.
+            let retryable = status == 204 || status == 403 || status == 404
+                || status == 429 || status / 100 == 5
+            if retryable, transient < Constants.maxAuthAttempts - 1 {
+                transient += 1
+                try await Task.sleep(nanoseconds: UInt64(transient) * 1_000_000_000)
+                continue
+            }
+
             guard let dict = StoreClient.plistIfPresent(data) else {
+                if status == 204 || status == 429 || status / 100 == 5 {
+                    throw IPAFetcherError.store(
+                        "Apple từ chối đăng nhập (HTTP \(status), không có nội dung). Thường do thiếu header ký anisette mà iOS không tạo được; hãy dùng ipatool trên máy tính rồi nhập IPA vào tab Giải mã")
+                }
                 throw IPAFetcherError.store(
-                    "Apple trả về dữ liệu không phải plist (HTTP \(status)) từ \(endpoint.host ?? "?"); endpoint đăng nhập có thể đã đổi")
+                    "Apple trả về dữ liệu không phải plist (HTTP \(status)) từ \(endpoint.host ?? "?")")
             }
 
             if attempt == 1 && (dict["failureType"] as? String) == "-5000" {
@@ -251,7 +290,7 @@ public struct StoreClient: Sendable {
     func authenticationEndpoint(guid: String) async throws -> URL {
         if let bag = try? await fetchBag(guid: guid),
            let raw = bag["authenticateAccount"] as? String,
-           let url = URL(string: raw) {
+           let url = StoreClient.normalizedAuthEndpoint(raw) {
             return url
         }
         return URL(string: "https://\(Constants.storeDomain)\(Constants.authPath)")!

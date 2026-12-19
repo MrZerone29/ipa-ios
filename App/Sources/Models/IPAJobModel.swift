@@ -42,7 +42,6 @@ final class IPAJobModel: ObservableObject {
         outputURL = nil
         let background = BackgroundTask()
         let client = StoreClient()
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
         task = Task {
             defer {
@@ -52,7 +51,10 @@ final class IPAJobModel: ObservableObject {
             do {
                 var ipa: URL
                 if let local = request.localIPA {
-                    ipa = local
+                    state = .running("Đang sao chép IPA vào thư mục Import…")
+                    ipa = try await Task.detached(priority: .userInitiated) {
+                        try ImportExportStore.stage(local)
+                    }.value
                 } else {
                     guard let app = request.app, let session = request.session else {
                         throw IPAFetcherError.store("chưa đăng nhập")
@@ -61,7 +63,7 @@ final class IPAJobModel: ObservableObject {
                     try await client.purchase(app, session: session, guid: request.guid)
                     state = .running("Đang tải \(app.name)…")
                     let result = try await client.download(
-                        app, session: session, guid: request.guid, directory: documents,
+                        app, session: session, guid: request.guid, directory: ImportExportStore.importDirectory,
                         externalVersionID: request.externalVersionID) { bytes in
                         Task { @MainActor [weak self] in
                             self?.state = .running("Đã tải \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))")
@@ -121,9 +123,10 @@ final class IPAJobModel: ObservableObject {
         task?.cancel()
     }
 
+    /// Decrypted output goes to the Export folder.
     static func outputURL(for input: URL) -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent(input.deletingPathExtension().lastPathComponent + ".decrypted.ipa")
+        ImportExportStore.exportDirectory
+            .appendingPathComponent(input.deletingPathExtension().lastPathComponent + ".decrypted.ipa")
     }
 }
 
