@@ -121,11 +121,15 @@ public struct StoreClient: Sendable {
     }
 
     static func parsePlist(_ data: Data) throws -> [String: Any] {
-        let value = try PropertyListSerialization.propertyList(from: data, format: nil)
-        guard let dict = value as? [String: Any] else {
+        guard let dict = plistIfPresent(data) else {
             throw IPAFetcherError.store("unexpected response format")
         }
         return dict
+    }
+
+    static func plistIfPresent(_ data: Data) -> [String: Any]? {
+        guard let value = try? PropertyListSerialization.propertyList(from: data, format: nil) else { return nil }
+        return value as? [String: Any]
     }
 
     static func failureMessage(_ dict: [String: Any], fallback: String) -> String {
@@ -162,7 +166,7 @@ public struct StoreClient: Sendable {
     public func login(email: String, password: String, guid: String,
                       authCode: String? = nil,
                       storeFront: String = Constants.defaultStoreFront) async throws -> LoginOutcome {
-        var endpoint = URL(string: "https://\(Constants.storeDomain)\(Constants.authPath)")!
+        var endpoint = try await authenticationEndpoint(guid: guid)
         var attempt = 1
         var redirects = 0
         let code = authCode
@@ -183,7 +187,7 @@ public struct StoreClient: Sendable {
             request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
             request.setValue(storeFront, forHTTPHeaderField: "X-Apple-Store-Front")
 
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await noRedirectSession.data(for: request)
             let http = response as? HTTPURLResponse
             let status = http?.statusCode ?? 0
 
@@ -199,7 +203,10 @@ public struct StoreClient: Sendable {
                 continue
             }
 
-            let dict = try StoreClient.parsePlist(data)
+            guard let dict = StoreClient.plistIfPresent(data) else {
+                throw IPAFetcherError.store(
+                    "Apple trả về dữ liệu không phải plist (HTTP \(status)) từ \(endpoint.host ?? "?"); endpoint đăng nhập có thể đã đổi")
+            }
 
             if attempt == 1 && (dict["failureType"] as? String) == "-5000" {
                 attempt += 1
@@ -227,6 +234,27 @@ public struct StoreClient: Sendable {
                                      storeFront: storeFront,
                                      pod: http?.value(forHTTPHeaderField: "pod")))
         }
+    }
+
+    /// A session that returns 3xx responses untouched, so login redirects can
+    /// be replayed as POSTs with the same body.
+    private var noRedirectSession: URLSession {
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = .shared
+        config.httpShouldSetCookies = true
+        let delegate = NoRedirectDelegate()
+        return URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+    }
+
+    /// Authentication endpoint from the URL bag (`authenticateAccount`),
+    /// falling back to the legacy store path.
+    func authenticationEndpoint(guid: String) async throws -> URL {
+        if let bag = try? await fetchBag(guid: guid),
+           let raw = bag["authenticateAccount"] as? String,
+           let url = URL(string: raw) {
+            return url
+        }
+        return URL(string: "https://\(Constants.storeDomain)\(Constants.authPath)")!
     }
 
     // MARK: - Search and lookup
