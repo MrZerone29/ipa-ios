@@ -84,6 +84,21 @@ public struct StoreClient: Sendable {
         }
     }
 
+    /// How an app was addressed by the user: an App Store URL or numeric
+    /// id, or a bundle id.
+    public enum AppIdentifier: Equatable, Sendable {
+        case id(Int64)
+        case bundleID(String)
+    }
+
+    /// Result of asking the store for a license.
+    public enum LicenseOutcome: Equatable, Sendable {
+        /// The license was just acquired for the account.
+        case acquired
+        /// The account already owned the app (store failureType 5002).
+        case alreadyOwned
+    }
+
     /// Version history of an app, newest first.
     public struct Versions: Sendable {
         /// External version identifiers, newest first.
@@ -326,12 +341,25 @@ public struct StoreClient: Sendable {
 
     /// Public iTunes Search API lookup by bundle ID.
     public func lookup(bundleID: String, country: String = "us") async throws -> App {
-        var components = URLComponents(string: "https://\(Constants.searchDomain)/lookup")!
-        components.queryItems = [
+        try await lookup(queryItems: [
             URLQueryItem(name: "bundleId", value: bundleID),
             URLQueryItem(name: "country", value: country),
             URLQueryItem(name: "entity", value: "software"),
-        ]
+        ])
+    }
+
+    /// Public iTunes Search API lookup by numeric app id.
+    public func lookup(id: Int64, country: String = "us") async throws -> App {
+        try await lookup(queryItems: [
+            URLQueryItem(name: "id", value: String(id)),
+            URLQueryItem(name: "country", value: country),
+            URLQueryItem(name: "entity", value: "software"),
+        ])
+    }
+
+    private func lookup(queryItems: [URLQueryItem]) async throws -> App {
+        var components = URLComponents(string: "https://\(Constants.searchDomain)/lookup")!
+        components.queryItems = queryItems
         let (data, _) = try await session.data(from: components.url!)
         return try StoreClient.parseLookup(data)
     }
@@ -408,15 +436,64 @@ public struct StoreClient: Sendable {
         }
     }
 
-    // MARK: - Purchase
+    // MARK: - License
 
-    /// Acquires a (free) app license for the account, as ipatool does before
-    /// downloading. Paid apps are rejected.
-    public func purchase(_ app: App, session: Session, guid: String) async throws {
+    /// Parses what the user typed: an App Store URL
+    /// (`https://apps.apple.com/us/app/name/id123456789`), a bare id
+    /// (`id123456789` or `123456789`) or a bundle id (`com.example.app`).
+    public static func parseAppIdentifier(_ text: String) -> AppIdentifier? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        // A URL or path containing /idNNN.
+        if let range = trimmed.range(of: #"/id(\d+)"#, options: .regularExpression) {
+            let digits = trimmed[range].dropFirst(3)
+            if let id = Int64(digits) { return .id(id) }
+        }
+        // Bare id, with or without the "id" prefix.
+        let bare = trimmed.lowercased().hasPrefix("id") ? trimmed.dropFirst(2) : Substring(trimmed)
+        if !bare.isEmpty, bare.allSatisfy(\.isNumber), let id = Int64(bare) { return .id(id) }
+        // Bundle ids have at least one dot and no spaces.
+        if trimmed.contains("."), !trimmed.contains(where: \.isWhitespace) { return .bundleID(trimmed) }
+        return nil
+    }
+
+    /// Resolves an identifier to an app through the public lookup API.
+    public func resolve(_ identifier: AppIdentifier, country: String = "us") async throws -> App {
+        switch identifier {
+        case .id(let id): return try await lookup(id: id, country: country)
+        case .bundleID(let bundle): return try await lookup(bundleID: bundle, country: country)
+        }
+    }
+
+    /// Asks the store for the app license, unlike `purchase` telling whether
+    /// it was new or already owned.
+    public func acquireLicense(_ app: App, session: Session, guid: String) async throws -> LicenseOutcome {
         guard app.price <= 0 else {
             throw IPAFetcherError.store("purchasing paid apps is not supported")
         }
-        let request = try commerceRequest(path: Constants.purchasePath, session: session, guid: guid, payload: [
+        let request = try commerceRequest(path: Constants.purchasePath, session: session, guid: guid,
+                                          payload: StoreClient.purchasePayload(app: app, guid: guid))
+        let dict = try await sendCommerce(request)
+        if let failure = dict["failureType"] as? String, !failure.isEmpty {
+            if failure == "5002" { return .alreadyOwned } // already owned
+            throw IPAFetcherError.store("purchase failed (\(StoreClient.failureMessage(dict, fallback: "")))")
+        }
+        return .acquired
+    }
+
+    /// Full license flow: parse `text`, look the app up, acquire its license.
+    public func license(for text: String, session: Session, guid: String,
+                        country: String = "us") async throws -> (app: App, outcome: LicenseOutcome) {
+        guard let identifier = StoreClient.parseAppIdentifier(text) else {
+            throw IPAFetcherError.store("nhập URL App Store, id số hoặc bundle id")
+        }
+        let app = try await resolve(identifier, country: country)
+        let outcome = try await acquireLicense(app, session: session, guid: guid)
+        return (app, outcome)
+    }
+
+    static func purchasePayload(app: App, guid: String) -> [String: Any] {
+        [
             "appExtVrsId": "0",
             "hasAskedToFulfillPreorder": "true",
             "buyWithoutAuthorization": "true",
@@ -429,7 +506,19 @@ public struct StoreClient: Sendable {
             "pricingParameters": Constants.pricingAppStore,
             "productType": "C",
             "salableAdamId": String(app.id),
-        ])
+        ]
+    }
+
+    // MARK: - Purchase
+
+    /// Acquires a (free) app license for the account, as ipatool does before
+    /// downloading. Paid apps are rejected.
+    public func purchase(_ app: App, session: Session, guid: String) async throws {
+        guard app.price <= 0 else {
+            throw IPAFetcherError.store("purchasing paid apps is not supported")
+        }
+        let request = try commerceRequest(path: Constants.purchasePath, session: session, guid: guid,
+                                          payload: StoreClient.purchasePayload(app: app, guid: guid))
         let dict = try await sendCommerce(request)
         if let failure = dict["failureType"] as? String, failure != "5002" { // 5002: already owned
             throw IPAFetcherError.store("purchase failed (\(StoreClient.failureMessage(dict, fallback: "")))")

@@ -22,6 +22,8 @@ struct StoreView: View {
     @State private var error: String?
     @State private var availableAccounts: [String] = []
     @State private var credentialAccount = ""
+    @State private var licenseInput = ""
+    @State private var licenseInfo: String?
 
     @StateObject private var job = IPAJobModel()
     @State private var exporting = false
@@ -34,6 +36,7 @@ struct StoreView: View {
                 accountSection
                 if session != nil {
                     searchSection
+                    licenseSection
                     if let selected {
                         versionsSection(selected)
                     }
@@ -100,6 +103,20 @@ struct StoreView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+            }
+        }
+    }
+
+    private var licenseSection: some View {
+        Section("Lấy license") {
+            TextField("URL App Store, id hoặc bundle ID", text: $licenseInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit(acquireLicense)
+            Button("Lấy license") { acquireLicense() }
+                .disabled(licenseInput.trimmingCharacters(in: .whitespaces).isEmpty)
+            if let licenseInfo {
+                Text(licenseInfo).font(.footnote).foregroundStyle(.secondary)
             }
         }
     }
@@ -235,6 +252,27 @@ struct StoreView: View {
             do {
                 versions = try await client.versions(app, session: session, guid: guid)
             } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func acquireLicense() {
+        guard let session else { return }
+        error = nil
+        licenseInfo = "Đang tra app và lấy license…"
+        Task {
+            do {
+                let (app, outcome) = try await client.license(
+                    for: licenseInput, session: session, guid: guid, country: "vn")
+                let state = outcome == .acquired ? "đã lấy license" : "đã có license từ trước"
+                licenseInfo = "\(app.name) (\(app.bundleID), id \(app.id)): \(state)"
+                selected = app
+                versions = nil
+                chosenVersion = nil
+                loadVersions(app)
+            } catch {
+                licenseInfo = nil
                 self.error = error.localizedDescription
             }
         }

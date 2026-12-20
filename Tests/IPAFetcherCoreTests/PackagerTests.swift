@@ -187,6 +187,17 @@ final class PackagerTests: XCTestCase {
         XCTAssertTrue(try IPAInspector.verify(ipa: out).ok)
     }
 
+    func testParseAppIdentifier() {
+        XCTAssertEqual(StoreClient.parseAppIdentifier("https://apps.apple.com/us/app/example/id123456789?mt=8"),
+                       .id(123456789))
+        XCTAssertEqual(StoreClient.parseAppIdentifier("apps.apple.com/vn/app/x/id42"), .id(42))
+        XCTAssertEqual(StoreClient.parseAppIdentifier("id123456789"), .id(123456789))
+        XCTAssertEqual(StoreClient.parseAppIdentifier(" 123456789 "), .id(123456789))
+        XCTAssertEqual(StoreClient.parseAppIdentifier("com.example.app"), .bundleID("com.example.app"))
+        XCTAssertNil(StoreClient.parseAppIdentifier(""))
+        XCTAssertNil(StoreClient.parseAppIdentifier("not an app"))
+    }
+
     func testGenerateGUIDFormat() {
         let guid = StoreClient.generateGUID()
         XCTAssertEqual(guid.count, 12)

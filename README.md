@@ -68,7 +68,10 @@ The app has two tabs.
    session and a stable device GUID are kept in the Keychain.
 2. Search by name or bundle ID. Selecting an app loads its **version history**
    from the store.
-3. Pick **Mới nhất** (latest) or a specific version from the history, then
+3. **Lấy license** takes an App Store URL, a numeric id (`id123456789`) or a
+   bundle ID, looks the app up and acquires its license, reporting whether it
+   was new or already owned.
+4. Pick **Mới nhất** (latest) or a specific version from the history, then
    **Tải**. The app acquires the license, downloads the IPA, injects
    `iTunesMetadata.plist` and the SINF records, and (optionally) decrypts it
    right away with your saved credential.
